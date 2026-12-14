@@ -1,0 +1,6 @@
+# 复制成 android/key.properties 并填真值。key.properties 不要提交 GitHub（已在 .gitignore）。
+# storeFile 写 keystore 文件的路径（建议放在项目外安全位置，不要进仓库）。
+storeFile=/path/to/hydration-release.p12
+storePassword=你的keystore密码
+keyAlias=hydration
+keyPassword=你的key密码

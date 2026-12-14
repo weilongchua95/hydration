@@ -1,0 +1,112 @@
+name: Release Hydration APK
+
+# 打 tag（例如 v1.1.0）自动发布：
+# 1. 备份源码 zip 作为 Release 资产
+# 2. 用正式签名编译 APK 上传 GitHub Release
+# 3. 旧版本 Release 和 APK 永远保留，不删除（回退要用）
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Backup source code
+        run: |
+          zip -r "hydration-source-${{ github.ref_name }}.zip" . \
+            -x ".git/*" "build/*" "android/app/google-services.json" \
+               "android/key.properties" "*.p12" "*.jks" "*.keystore"
+          ls -lh hydration-source-*.zip
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.27.4'
+          cache: true
+
+      - name: Write google-services.json from secret
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > android/app/google-services.json
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON_BASE64 secret not set; building without Firebase config."
+          fi
+
+      # Release 签名：keystore 从 Secrets 解码，所有版本同一把密钥才能覆盖安装。
+      # Secrets：KEYSTORE_BASE64（.p12 文件 base64）、KEYSTORE_PASSWORD、KEY_ALIAS。
+      # 没有这些 Secret 时退回 debug 签名（只能测试，不能发正式更新）。
+      - name: Write signing keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/hydration-release.p12"
+            cat > android/key.properties <<EOF
+          storeFile=$RUNNER_TEMP/hydration-release.p12
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=${KEY_ALIAS:-hydration}
+          keyPassword=$KEYSTORE_PASSWORD
+          EOF
+            echo "Release signing configured."
+          else
+            echo "::warning::KEYSTORE_BASE64 secret not set; APK will use debug signing and cannot update over a release-signed install."
+          fi
+
+      - name: Ensure Gradle wrapper
+        run: |
+          if [ ! -f android/gradlew ]; then
+            flutter create --platforms=android --org com.chua --project-name hydration /tmp/hydration_gen
+            cp /tmp/hydration_gen/android/gradlew android/gradlew
+            cp /tmp/hydration_gen/android/gradlew.bat android/gradlew.bat || true
+            mkdir -p android/gradle/wrapper
+            cp /tmp/hydration_gen/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/
+            chmod +x android/gradlew
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Rename APK with version
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk \
+             "hydration-${{ github.ref_name }}.apk"
+
+      - name: Verify APK signature
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          "$APKSIGNER" verify --print-certs "hydration-${{ github.ref_name }}.apk" | grep -i "SHA-256" || true
+          echo "核对证书 SHA-256 与上一版相同，相同才能覆盖安装更新。"
+
+      # 创建 Release 并上传 APK + 源码备份。旧 Release 不会被删除，保留回退。
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            hydration-${{ github.ref_name }}.apk
+            hydration-source-${{ github.ref_name }}.zip
+          generate_release_notes: true
