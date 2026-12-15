@@ -16,6 +16,9 @@ class PacingPlan {
   /// 最近 60 分钟累计喝了多少 ml
   final int lastHourMl;
 
+  /// 最近 30 分钟累计喝了多少 ml
+  final int last30MinMl;
+
   /// 是否已达标
   final bool goalDone;
 
@@ -24,11 +27,15 @@ class PacingPlan {
     required this.suggestedMl,
     required this.nextDrinkAt,
     required this.lastHourMl,
+    required this.last30MinMl,
     required this.goalDone,
   });
 
-  /// 最近 1 小时是否喝太猛（超过 1000ml 警戒线）
-  bool get tooFast => lastHourMl > 1000;
+  /// 喝太快提醒：30 分钟超过 300ml，或 1 小时超过 500ml
+  bool get tooFast => last30MinMl > 300 || lastHourMl > 500;
+
+  /// 红色警告：1 小时超过 1000ml，容易尿频
+  bool get dangerFast => lastHourMl > 1000;
 }
 
 /// 清醒时段：早上 7:00 到晚上 10:00，目标在这段时间内喝完。
@@ -54,6 +61,9 @@ PacingPlan computePacing({
   final lastHour = entries
       .where((e) => current.difference(e.time).inMinutes < 60)
       .fold(0, (sum, e) => sum + e.amountMl);
+  final last30Min = entries
+      .where((e) => current.difference(e.time).inMinutes < 30)
+      .fold(0, (sum, e) => sum + e.amountMl);
 
   if (remaining <= 0) {
     return PacingPlan(
@@ -61,6 +71,7 @@ PacingPlan computePacing({
       suggestedMl: 0,
       nextDrinkAt: current,
       lastHourMl: lastHour,
+      last30MinMl: last30Min,
       goalDone: true,
     );
   }
@@ -103,6 +114,7 @@ PacingPlan computePacing({
     suggestedMl: suggested,
     nextDrinkAt: next,
     lastHourMl: lastHour,
+    last30MinMl: last30Min,
     goalDone: false,
   );
 }

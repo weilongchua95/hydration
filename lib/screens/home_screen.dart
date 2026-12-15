@@ -740,9 +740,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         Icon(Icons.circle,
                             size: 10,
-                            color: plan.tooFast ? Colors.red : Colors.green),
+                            color: plan.dangerFast ? Colors.red : (plan.tooFast ? Colors.orange : Colors.green)),
                         const SizedBox(width: 8),
-                        const Text('近 60 分钟吸收节奏监测',
+                        const Text('喝水节奏监测',
                             style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
@@ -754,19 +754,23 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: plan.tooFast
+                        color: plan.dangerFast
                             ? const Color(0xFFFFE3E3)
-                            : const Color(0xFFE2F5E9),
+                            : (plan.tooFast
+                                ? const Color(0xFFFFF1D6)
+                                : const Color(0xFFE2F5E9)),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        plan.tooFast ? '喝太猛了，慢一点' : '吸收节奏良好',
+                        plan.dangerFast ? '喝太猛了，会尿频，先停一下' : (plan.tooFast ? '喝太快了，慢一点' : '吸收节奏良好'),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: plan.tooFast
+                          color: plan.dangerFast
                               ? Colors.red.shade700
-                              : Colors.green.shade700,
+                              : (plan.tooFast
+                                  ? Colors.orange.shade800
+                                  : Colors.green.shade700),
                         ),
                       ),
                     ),
@@ -774,10 +778,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text('最近 1 小时累计饮水：${plan.lastHourMl} ml',
+                          child: Text('最近 30 分钟：${plan.last30MinMl} ml · 最近 1 小时：${plan.lastHourMl} ml',
                               style: const TextStyle(fontSize: 13)),
                         ),
-                        const Text('防猛灌警戒线：1000 ml / 小时',
+                        const Text('提醒线：30 分钟 300 ml / 1 小时 500 ml',
                             style:
                                 TextStyle(fontSize: 13, color: _kMuted)),
                       ],
@@ -789,12 +793,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         value: (plan.lastHourMl / 1000).clamp(0.0, 1.0),
                         minHeight: 6,
                         backgroundColor: const Color(0xFFDCEBF5),
-                        color: plan.tooFast ? Colors.red : _kBlue,
+                        color: plan.dangerFast ? Colors.red : (plan.tooFast ? Colors.orange : _kBlue),
                       ),
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      '短时间内猛灌超过 1000ml，身体来不及充分吸收，容易引发尿频；分次小口饮用吸收率更高。',
+                      '30 分钟超过 300ml 或 1 小时超过 500ml 就提醒慢一点；1 小时超过 1000ml 是红色警告，容易尿频。分次小口喝，吸收更好。',
                       style: TextStyle(fontSize: 12, color: _kMuted),
                     ),
                   ],
