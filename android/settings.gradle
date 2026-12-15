@@ -10,7 +10,9 @@ pluginManagement {
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
 
     repositories {
-        maven { url = uri('file:///home/hatch/workspace/tools/maven-local') }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
     }
 }
 
